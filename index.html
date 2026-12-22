@@ -1778,9 +1778,12 @@ const viaClaude=()=>tts&&st.voice==='claude';
 let aud=0,playing=false,uttr=null,ruV=null;
 /* voz y tono se guardan aparte: cada dispositivo tiene sus propias voces */
 let vz={uri:'',pitch:1};try{vz=Object.assign(vz,JSON.parse(localStorage.getItem('ruso.voz')||'{}'))}catch(e){}
+/* 'sys': no se fija voz y decide el sistema. En iPhone y iPad es lo normal, porque Safari no enseña las voces descargadas */
+const IOS=/iP(hone|ad|od)/.test(navigator.userAgent)||(/Mac/.test(navigator.platform||'')&&navigator.maxTouchPoints>1);
+const vUri=()=>vz.uri||(IOS?'sys':'');
 const saveVz=()=>{ruV=null;try{localStorage.setItem('ruso.voz',JSON.stringify(vz))}catch(e){}};
 const ruList=()=>{try{const s={};return speechSynthesis.getVoices().filter(v=>/^ru/i.test(v.lang)&&!s[v.voiceURI]&&(s[v.voiceURI]=1))}catch(e){return[]}};
-function ruVoice(){if(ruV)return ruV;const v=ruList();return ruV=v.find(x=>x.voiceURI===vz.uri)||v.find(x=>/premium|enhanced|mejorada|natural/i.test(x.name+x.voiceURI))||v.find(x=>/milena|google/i.test(x.name))||v[0]||null}
+function ruVoice(){if(vUri()==='sys')return null;if(ruV)return ruV;const v=ruList();return ruV=v.find(x=>x.voiceURI===vUri())||v.find(x=>/premium|enhanced|mejorada|natural/i.test(x.name+x.voiceURI))||v.find(x=>/milena|google/i.test(x.name))||v[0]||null}
 try{speechSynthesis.addEventListener('voiceschanged',()=>{ruV=null;if(route==='ajustes'&&!/INPUT|TEXTAREA|SELECT/.test((document.activeElement||{}).tagName))rerender()})}catch(e){}
 /* el iPhone entrega la lista de voces con retraso: se pide al abrir y al volver, antes de que haga falta */
 function warmV(n){if(!('speechSynthesis'in window))return;ruV=null;if(ruList().length||n<1)return;setTimeout(()=>warmV(n-1),250)}
@@ -2404,8 +2407,8 @@ function reviewFree(t,lvl){if(!/[а-яё]/i.test(t))return '<div>Escribe la resp
  const D=sdict(),unk=[...new Set(norm(t).split(' ').filter(w=>/[а-я]/.test(w)&&!D[w]&&!G[w]))];
  return (e.length?fixHtml(e)+'<div class="tag">Añadido a tu repaso.</div>':'<div>No encuentro ninguno de los errores típicos de este nivel.</div>')+(unk.length?`<div style="margin-top:6px">Palabras que no salen en el curso; comprueba cómo se escriben: <span class="ru">${unk.map(esc).join(', ')}</span></div>`:'')+(LC[lvl]?(()=>{const n=norm(t).split(' ').filter(w=>/[а-я]/.test(w)).length,s=pad(t),[m,c]=LC[lvl],y=c.filter(x=>s.includes(' '+x)),z=c.filter(x=>!y.includes(x));return `<div style="margin-top:6px">${n} palabras; en ${lvl} apunta a unas ${m}. ${y.length?'Conectores usados: <span class="ru">'+y.join(', ')+'</span>. ':''}${y.length<2?'Prueba a unir ideas con: <span class="ru">'+z.slice(0,3).join(', ')+'</span>.':''}</div>`})():'')+'<div class="tag">Es una revisión automática: no detecta todos los errores.</div>'}
 /* ---------- AJUSTES ---------- */
-function voiceBox(){const L=ruList(),c=L.length?ruVoice():null;
- return `<label for="rvoz">Voz rusa</label>${L.length?`<select id="rvoz">${L.map(v=>`<option value="${esc(v.voiceURI)}" ${c&&c.voiceURI===v.voiceURI?'selected':''}>${esc(v.name)}</option>`).join('')}</select>`:'<p class="mute" style="margin:0">Este navegador no muestra ninguna voz rusa.</p>'}${L.length<2?'<p class="tag" style="margin:6px 0 0">Aquí salen solo las voces que el navegador deja usar. En el iPhone, las que descargas en los ajustes no suelen aparecer; el tono sí puedes cambiarlo.</p>':''}
+function voiceBox(){const L=ruList(),c=L.length?ruVoice():null,S=vUri()==='sys';
+ return `<label for="rvoz">Voz rusa</label><select id="rvoz"><option value="sys" ${S?'selected':''}>${IOS?'La elegida en el iPhone':'La del sistema'}</option>${L.map(v=>`<option value="${esc(v.voiceURI)}" ${!S&&c&&c.voiceURI===v.voiceURI?'selected':''}>${esc(v.name)}</option>`).join('')}</select>${IOS?'<p class="tag" style="margin:6px 0 0">Para usar otra voz, como Yuri, elígela para el ruso en los ajustes del iPhone (Accesibilidad, Lectura y voz, Voces) y deja aquí «La elegida en el iPhone».</p>':''}
  <label for="rton">Tono</label><select id="rton">${[[.6,'Muy grave'],[.8,'Grave'],[1,'Normal'],[1.25,'Agudo']].map(([v,t])=>`<option value="${v}" ${vz.pitch===v?'selected':''}>${t}</option>`).join('')}</select>`}
 function vAjustes(){return `<h1>Ajustes</h1><div class="set">
  <label for="mins">Minutos al día</label><select id="mins" data-set="mins">${[30,45].map(v=>`<option ${st.mins===v?'selected':''}>${v}</option>`).join('')}</select>
